@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Loan calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<style>
+/* ---------- Tokens: ledger paper, navy ink, blue and red bookkeeping inks ---------- */
+:root {
+  color-scheme: light;
+  --paper: #EAF0E8;
+  --sheet: #FBFDF9;
+  --rule: #C3D3BE;
+  --rule-soft: #DAE4D6;
+  --ink: #16243B;
+  --ink-2: #4A5A54;
+  --on-ink: #FBFDF9;
+  --accent: #2F5BD3;
+  --error: #B42318;
+  --good-text: #17693D;
+  --grid: #E3EAE0;
+  --axis: #A9BBA5;
+  --principal: #2F5BD3;
+  --interest: #D4473F;
+  --saved: #1E8E52;
+  --tax: #E3A008;
+  --ins: #0FA39A;
+  --pmi: #7B5CE6;
+  --hoa: #E46FA4;
+  --shadow: 0 1px 0 rgba(22,36,59,.06), 0 22px 36px -26px rgba(22,36,59,.5);
+  --font: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #0F1714;
+    --sheet: #16201C;
+    --rule: #33443D;
+    --rule-soft: #24322C;
+    --ink: #E5EEE9;
+    --ink-2: #A0B3AA;
+    --on-ink: #0F1714;
+    --accent: #7D9CF5;
+    --error: #F97066;
+    --good-text: #5CCB8A;
+    --grid: #22302A;
+    --axis: #3F5149;
+    --principal: #5B85F0;
+    --interest: #EC6A60;
+    --saved: #31A866;
+    --tax: #C98C08;
+    --ins: #19B3A8;
+    --pmi: #9C86F2;
+    --hoa: #E2609A;
+    --shadow: 0 1px 0 rgba(0,0,0,.4), 0 22px 36px -26px rgba(0,0,0,.95);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.page { max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; }
+h1, h2, h3 { margin: 0; line-height: 1.15; }
+p { margin: 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.c-principal { --c: var(--principal); }
+.c-interest  { --c: var(--interest); }
+.c-saved     { --c: var(--saved); }
+.c-tax       { --c: var(--tax); }
+.c-ins       { --c: var(--ins); }
+.c-pmi       { --c: var(--pmi); }
+.c-hoa       { --c: var(--hoa); }
+
+/* ---------- Masthead ---------- */
+.masthead {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 24px 40px; padding-bottom: 28px; margin-bottom: 36px;
+  border-bottom: 1px solid var(--rule);
+}
+.masthead h1 {
+  font-size: clamp(32px, 4.2vw, 44px);
+  font-weight: 700; font-stretch: 118%; letter-spacing: -0.015em;
+}
+.lede { margin-top: 10px; color: var(--ink-2); max-width: 54ch; }
+
+.type-switch {
+  position: relative; margin: 0; padding: 4px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 390px);
+  background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px;
+}
+.type-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.type-switch label {
+  position: relative; z-index: 1; text-align: center; cursor: pointer;
+  padding: 10px 12px; border-radius: 8px;
+  font-size: 15px; font-weight: 600; color: var(--ink-2);
+  transition: color .2s;
+}
+.type-switch label:hover { color: var(--ink); }
+.type-switch input:checked + label { color: var(--on-ink); }
+.type-switch input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 3px; }
+.type-switch__thumb {
+  position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px;
+  width: calc((100% - 8px) / 3); border-radius: 8px; background: var(--ink);
+  transition: transform .28s cubic-bezier(.3, .7, .2, 1);
+}
+#type-mortgage:checked ~ .type-switch__thumb { transform: translateX(100%); }
+#type-auto:checked ~ .type-switch__thumb { transform: translateX(200%); }
+
+/* ---------- Layout ---------- */
+.workbench {
+  display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  gap: 40px 56px; align-items: start;
+}
+
+/* ---------- Form: fill-in lines, like a paper loan form ---------- */
+.group { border: 0; margin: 0 0 26px; padding: 0; min-width: 0; }
+.group > legend { padding: 0; margin-bottom: 12px; font-size: 18px; font-weight: 650; font-stretch: 110%; }
+.group-note { margin: -4px 0 14px; color: var(--ink-2); font-size: 14px; }
+.row { display: grid; gap: 0 20px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); }
+.field { margin-bottom: 18px; min-width: 0; }
+.field-label { display: block; margin-bottom: 2px; font-size: 14px; font-weight: 560; }
+.control {
+  position: relative; display: flex; align-items: center;
+  border-bottom: 1.5px solid var(--rule);
+  transition: border-color .15s, background-color .15s;
+}
+.control:focus-within {
+  border-bottom-color: var(--accent);
+  box-shadow: 0 1.5px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.control input, .control select {
+  flex: 1; min-width: 0; width: 100%;
+  border: 0; border-radius: 0; background: transparent; color: inherit;
+  font: inherit; font-size: 18px; font-variant-numeric: tabular-nums;
+  padding: 8px 2px; outline: none;
+}
+.control input[type="date"] { font-size: 17px; }
+.affix { color: var(--ink-2); font-size: 18px; padding: 0 2px 0 2px; user-select: none; }
+.control--select select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor: pointer; }
+.control--select::after, .unit::after {
+  content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px;
+  border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2);
+  transform: translateY(-70%) rotate(45deg); pointer-events: none;
+}
+.unit { position: relative; flex: none; }
+.unit select { font-size: 16px; color: var(--ink-2); padding-right: 22px; appearance: none; -webkit-appearance: none; cursor: pointer; }
+.linked { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
+.hint { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.error { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--error); font-weight: 560; }
+.field.has-error .control { border-bottom-color: var(--error); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check + .hint { margin-left: 28px; }
+.form-foot { margin-top: -6px; }
+
+.link-btn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; font-size: 14px; color: var(--accent);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.link-btn:hover { text-decoration-thickness: 2px; }
+.link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------- The payment coupon ---------- */
+.results { min-width: 0; }
+.coupon {
+  position: relative; display: grid; grid-template-columns: 172px minmax(0, 1fr);
+  background: var(--sheet); border-radius: 14px; box-shadow: var(--shadow);
+}
+.coupon__stub {
+  position: relative; padding: 26px 22px;
+  border-right: 2px dashed var(--rule);
+}
+.coupon__stub::before, .coupon__stub::after {
+  content: ""; position: absolute; right: -11px; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--paper);
+}
+.coupon__stub::before { top: -10px; }
+.coupon__stub::after { bottom: -10px; }
+.stub-type { margin-bottom: 16px; font-size: 16px; font-weight: 700; font-stretch: 115%; }
+.stub-list { margin: 0; display: grid; gap: 12px; }
+.stub-list dt { font-size: 13px; color: var(--ink-2); }
+.stub-list dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.coupon__body { padding: 26px 30px 24px; container-type: inline-size; min-width: 0; }
+.amount-label { font-size: 15px; color: var(--ink-2); font-weight: 560; }
+.amount {
+  margin: 8px 0 10px;
+  font-size: clamp(38px, 13.5cqi, 76px);
+  font-weight: 720; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1;
+  white-space: nowrap;
+}
+.amount .amt-c { font-size: .44em; vertical-align: top; position: relative; top: .14em; margin-left: .06em; letter-spacing: 0; }
+.amount-sub { color: var(--ink-2); font-size: 15px; }
+.amount-extra { margin-top: 6px; font-size: 15px; }
+.amount-extra strong { font-variant-numeric: tabular-nums; }
+
+.split { display: flex; gap: 2px; height: 8px; margin-top: 20px; border-radius: 4px; overflow: hidden; }
+.split span { background: var(--c); min-width: 2px; }
+.items { list-style: none; margin: 12px 0 0; padding: 0; }
+.items li {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 7px 0; border-top: 1px solid var(--rule-soft); font-size: 15px;
+}
+.items li:first-child { border-top: 0; }
+.items .sw { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; align-self: center; }
+.items .lbl { flex: 1; color: var(--ink-2); }
+.items .note { font-size: 13px; }
+.items .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ---------- Ledger summary with dotted leaders ---------- */
+.ledger { margin: 30px 0 0; }
+.ledger-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; }
+.ledger-row dt { position: relative; max-width: 62%; }
+.ledger-row dt .note { position: absolute; left: 0; top: 100%; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
+.ledger-row.has-note { padding-bottom: 28px; }
+.ledger-row .leader { flex: 1; min-width: 16px; border-bottom: 2px dotted var(--rule); transform: translateY(-5px); }
+.ledger-row dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ledger-row.strong dt, .ledger-row.strong dd { font-weight: 720; }
+.ledger-row.good dd { color: var(--good-text); }
+.ledger-heading { margin: 18px 0 2px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 15px; font-weight: 650; }
+.ledger-empty { color: var(--ink-2); padding: 8px 0; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 24px; }
+.btn {
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  padding: 11px 18px; border-radius: 10px; border: 1.5px solid transparent;
+  transition: background-color .15s, border-color .15s, opacity .15s;
+}
+.btn--primary { background: var(--ink); color: var(--on-ink); }
+.btn--primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--accent)); }
+.btn--quiet { background: transparent; color: var(--ink); border-color: var(--rule); padding: 8px 14px; font-size: 14px; }
+.btn--quiet:hover { background: var(--rule-soft); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.status { font-size: 14px; color: var(--ink-2); }
+
+/* ---------- Sections ---------- */
+.section { margin-top: 64px; }
+.section-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 12px 24px; margin-bottom: 18px;
+}
+.section-head h2 { font-size: 24px; font-weight: 680; font-stretch: 112%; letter-spacing: -0.01em; }
+.section-head p { margin-top: 6px; color: var(--ink-2); font-size: 15px; max-width: 62ch; }
+.section-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.is-stale { opacity: .35; transition: opacity .2s; }
+
+/* ---------- Charts ---------- */
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.chart {
+  margin: 0; padding: 20px 20px 14px; min-width: 0;
+  background: var(--sheet); border: 1px solid var(--rule-soft); border-radius: 6px;
+}
+.chart h3 { font-size: 17px; font-weight: 650; }
+.chart .sub { margin-top: 3px; font-size: 14px; color: var(--ink-2); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+.legend:empty { display: none; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.k-line { width: 16px; height: 2px; border-radius: 2px; background: var(--c); }
+.k-rect { width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+.plot { position: relative; margin-top: 10px; border-radius: 4px; outline: none; touch-action: pan-y; }
+.plot:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.plot svg { display: block; overflow: visible; }
+.chart-help { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+
+.grid-line { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+.base-line { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.tick { fill: var(--ink-2); font-size: 12px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.series-line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.series-area { fill: var(--c); opacity: .1; }
+.marker { fill: var(--c); stroke: var(--sheet); stroke-width: 2; }
+.crosshair { stroke: var(--ink-2); stroke-width: 1; shape-rendering: crispEdges; }
+.bar { fill: var(--c); }
+.cols.has-active .col { opacity: .45; }
+.cols.has-active .col.on { opacity: 1; }
+.col { transition: opacity .12s; }
+.hit { fill: transparent; cursor: crosshair; }
+
+.tip {
+  position: fixed; z-index: 50; left: 0; top: 0; pointer-events: none;
+  min-width: 190px; padding: 10px 12px;
+  background: var(--sheet); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.tip-title { color: var(--ink-2); margin-bottom: 6px; }
+.tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.tip-row strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tip-row .lbl { color: var(--ink-2); }
+.tip-key { width: 14px; height: 2px; border-radius: 2px; background: var(--c); flex: none; }
+.tip-key.none { background: transparent; }
+
+/* ---------- Tables ---------- */
+.table-wrap { overflow: auto; border-top: 1.5px solid var(--ink); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 10px 12px; text-align: right; white-space: nowrap;
+  font-weight: 600; color: var(--ink-2); background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+td { padding: 8px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--rule-soft); }
+th:first-child, td:first-child { text-align: left; }
+tbody tr:hover td { background: color-mix(in srgb, var(--rule-soft) 55%, transparent); }
+tr.year-end td { border-bottom-color: var(--rule); }
+.schedule-wrap { max-height: 560px; }
+.compare td:first-child { white-space: normal; min-width: 240px; }
+.cmp-title { font-weight: 650; }
+.cmp-detail { display: block; color: var(--ink-2); font-size: 13px; }
+.per { color: var(--ink-2); font-size: 12px; margin-left: 2px; }
+.tag { display: block; font-size: 12px; font-weight: 600; color: var(--good-text); }
+.empty { padding: 18px 0; color: var(--ink-2); border-top: 1.5px solid var(--ink); }
+
+.seg { display: inline-flex; padding: 3px; margin: 0; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { padding: 6px 12px; border-radius: 7px; font-size: 14px; font-weight: 560; color: var(--ink-2); cursor: pointer; }
+.seg input:checked + label { background: var(--ink); color: var(--on-ink); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.peek {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 40;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 12px 18px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--ink); color: var(--on-ink); font: inherit; box-shadow: var(--shadow);
+}
+.peek-label { font-size: 14px; opacity: .85; }
+.peek-amount { font-size: 20px; font-weight: 700; font-stretch: 120%; font-variant-numeric: tabular-nums; }
+.peek:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 901px) { .peek { display: none !important; } }
+
+.foot { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); max-width: 76ch; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+  .charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .workbench { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .page { padding: 24px 18px 48px; }
+  .type-switch { width: 100%; }
+  .coupon { grid-template-columns: 1fr; }
+  .coupon__stub { border-right: 0; border-bottom: 2px dashed var(--rule); padding: 20px 22px 18px; }
+  .coupon__stub::before, .coupon__stub::after { top: auto; bottom: -11px; right: auto; }
+  .coupon__stub::before { left: -10px; }
+  .coupon__stub::after { right: -10px; }
+  .stub-list { grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 24px; }
+  .coupon__body { padding: 20px 22px 20px; }
+  .amount { font-size: clamp(38px, 15cqi, 64px); }
+  .chart { padding: 16px 14px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+@media print {
+  body { background: #fff; }
+  .type-switch, .inputs, .actions, .peek, #compareSection, .chart-help, .section-tools { display: none !important; }
+  .workbench { grid-template-columns: 1fr; }
+  .coupon { box-shadow: none; border: 1px solid #999; }
+  .schedule-wrap { max-height: none; overflow: visible; }
+  th { position: static; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <div>
+      <h1>Loan calculator</h1>
+      <p class="lede">See the payment, total interest and payoff date for a general loan, a mortgage or an auto loan. Everything updates as you type.</p>
+    </div>
+    <fieldset class="type-switch">
+      <legend class="sr-only">Loan type</legend>
+      <input type="radio" name="loanType" id="type-general" value="general"><label for="type-general">General</label>
+      <input type="radio" name="loanType" id="type-mortgage" value="mortgage"><label for="type-mortgage">Mortgage</label>
+      <input type="radio" name="loanType" id="type-auto" value="auto"><label for="type-auto">Auto</label>
+      <span class="type-switch__thumb" aria-hidden="true"></span>
+    </fieldset>
+  </header>
+
+  <div class="workbench">
+    <form class="inputs" id="inputs" novalidate autocomplete="off" aria-label="Loan details">
+      <div id="panels"></div>
+      <div class="form-foot"><button type="button" class="link-btn" id="resetBtn">Reset these inputs</button></div>
+    </form>
+
+    <section class="results" aria-labelledby="amountLabel">
+      <div class="coupon">
+        <div class="coupon__stub">
+          <p class="stub-type" id="stubType">Loan</p>
+          <dl class="stub-list">
+            <div><dt>Payment</dt><dd id="stubCount">–</dd></div>
+            <div><dt>First due</dt><dd id="stubFirst">–</dd></div>
+            <div><dt>Final payment</dt><dd id="stubLast">–</dd></div>
+          </dl>
+        </div>
+        <div class="coupon__body">
+          <p class="amount-label" id="amountLabel">Monthly payment</p>
+          <p class="amount"><span class="sr-only" id="amountText"></span><span id="amountVisual" aria-hidden="true"></span></p>
+          <p class="amount-sub" id="amountSub"></p>
+          <p class="amount-extra" id="amountExtra" hidden></p>
+          <div class="split" id="splitBar" aria-hidden="true" hidden></div>
+          <ul class="items" id="items" hidden></ul>
+        </div>
+      </div>
+      <dl class="ledger" id="ledger"></dl>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" id="saveBtn">Save for comparison</button>
+        <span class="status" id="saveStatus" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+  </div>
+
+  <section class="section" id="chartsSection" aria-labelledby="chartsTitle">
+    <div class="section-head">
+      <div>
+        <h2 id="chartsTitle">Over the life of the loan</h2>
+      </div>
+    </div>
+    <div class="charts" id="charts">
+      <figure class="chart">
+        <figcaption><h3>Remaining balance</h3><p class="sub" id="balanceSub"></p></figcaption>
+        <ul class="legend" id="balanceLegend"></ul>
+        <div class="plot" id="balancePlot" tabindex="0" role="img" aria-describedby="chartKeysHelp"></div>
+      </figure>
+      <figure class="chart">
+        <figcaption><h3>Principal and interest by year</h3><p class="sub" id="yearSub"></p></figcaption>
+        <ul class="legend" id="yearLegend"></ul>
+        <div class="plot" id="yearPlot" tabindex="0" role="img" aria-describedby="chartKeysHelp"></div>
+      </figure>
+    </div>
+    <p class="chart-help" id="chartKeysHelp">Point at a chart, or select it and use the arrow keys, to read exact values. The payment schedule below lists every number.</p>
+  </section>
+
+  <section class="section" id="compareSection" aria-labelledby="compareTitle">
+    <div class="section-head">
+      <div>
+        <h2 id="compareTitle">Compare loans</h2>
+        <p>Save the loan above, change the inputs or the loan type, then save again to see the options side by side.</p>
+      </div>
+      <div class="section-tools"><button type="button" class="btn btn--quiet" id="clearCompare" hidden>Clear comparison</button></div>
+    </div>
+    <div id="compareBody"></div>
+  </section>
+
+  <section class="section" id="scheduleSection" aria-labelledby="scheduleTitle">
+    <div class="section-head">
+      <div>
+        <h2 id="scheduleTitle">Payment schedule</h2>
+        <p id="scheduleSub">How each payment splits between principal and interest.</p>
+      </div>
+      <div class="section-tools">
+        <fieldset class="seg">
+          <legend class="sr-only">Schedule view</legend>
+          <input type="radio" name="view" id="view-payment" value="payment"><label for="view-payment">Every payment</label>
+          <input type="radio" name="view" id="view-yearly" value="yearly"><label for="view-yearly">By year</label>
+        </fieldset>
+        <button type="button" class="btn btn--quiet" id="csvBtn">Download CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap schedule-wrap" id="scheduleWrap">
+      <table id="scheduleTable"><thead></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <p class="foot">These are estimates for planning. Your lender's numbers can differ because of rounding, fees, changes to taxes and insurance, and whether the rate is fixed. The calculator assumes a fixed rate and that every payment arrives on time.</p>
+</div>
+
+<button type="button" class="peek" id="peek" hidden><span class="peek-label" id="peekLabel">Monthly payment</span><span class="peek-amount" id="peekAmount"></span></button>
+<div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     Helpers
+     ========================================================= */
+  var NS = 'http://www.w3.org/2000/svg';
+  var STORE_KEY = 'loan-calculator:v1';
+  var TYPES = ['general', 'mortgage', 'auto'];
+  var TYPE_LABEL = { general: 'General loan', mortgage: 'Mortgage', auto: 'Auto loan' };
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function svg(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  var usdF = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  var usd0F = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  var numF = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  function fmt(v) { return usdF.format(Math.abs(v) < 0.005 ? 0 : v); }
+  function fmt0(v) { return usd0F.format(v); }
+  function fmtDate(d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function fmtMonth(d) { return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); }
+  function fmtPct(v) { return (+v.toFixed(3)) + '%'; }
+  function trim1(x) { return String(Math.round(x * 10) / 10); }
+  function fmtAxis(v, top) {
+    if (top < 10000) return fmt0(v);
+    if (v === 0) return '$0';
+    if (Math.abs(v) >= 1e6) return '$' + trim1(v / 1e6) + 'M';
+    return '$' + trim1(v / 1e3) + 'K';
+  }
+  function round2(x) { return Math.round((x + (x >= 0 ? 1 : -1) * 1e-9) * 100) / 100; }
+  function opt(x) { return Number.isFinite(x) ? x : 0; }
+  function parseNum(s) {
+    if (typeof s === 'number') return s;
+    var t = String(s == null ? '' : s).replace(/[^0-9.\-]/g, '');
+    if (t === '' || t === '-' || t === '.' || t === '-.') return NaN;
+    return parseFloat(t);
+  }
+
+  function toISO(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function fromISO(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return isNaN(d.getTime()) || +m[1] < 1900 ? null : d;
+  }
+  function addMonths(d, n) {
+    var y = d.getFullYear(), m = d.getMonth() + n;
+    var last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(d.getDate(), last));
+  }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function periodDate(start, freq, k) {
+    if (freq === 'monthly') return addMonths(start, k - 1);
+    return addDays(start, (freq === 'weekly' ? 7 : 14) * (k - 1));
+  }
+  function monthsBetween(a, b) { return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); }
+  function durationText(months) {
+    if (months <= 0) return 'Less than a month';
+    var y = Math.floor(months / 12), m = months % 12, parts = [];
+    if (y) parts.push(y + (y === 1 ? ' year' : ' years'));
+    if (m) parts.push(m + (m === 1 ? ' month' : ' months'));
+    return parts.join(' ');
+  }
+  function nextMonthFirst() {
+    var d = new Date();
+    return toISO(new Date(d.getFullYear(), d.getMonth() + 1, 1));
+  }
+
+  /* =========================================================
+     Loan math
+     ========================================================= */
+  var FREQS = [
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'biweekly', label: 'Every two weeks' },
+    { value: 'accelerated', label: 'Every two weeks (accelerated)' },
+    { value: 'weekly', label: 'Weekly' }
+  ];
+  var FREQ_INFO = {
+    monthly:     { ppy: 12, noun: 'Monthly',  per: '/mo',   words: 'paid monthly' },
+    biweekly:    { ppy: 26, noun: 'Biweekly', per: '/2 wk', words: 'paid every two weeks' },
+    accelerated: { ppy: 26, noun: 'Biweekly', per: '/2 wk', words: 'paid every two weeks (accelerated)' },
+    weekly:      { ppy: 52, noun: 'Weekly',   per: '/wk',   words: 'paid weekly' }
+  };
+
+  function pmt(P, r, n) { return r === 0 ? P / n : P * r / (1 - Math.pow(1 + r, -n)); }
+
+  // Walks the loan one payment at a time. Interest is rounded to the cent each period,
+  // the way lenders post it, and the final payment is trimmed to the remaining balance.
+  function amortize(o) {
+    var r = o.apr / 100 / o.ppy;
+    var bal = round2(o.principal);
+    var rows = [];
+    var tInt = 0, tPrin = 0, tExtra = 0, tPmi = 0, tEsc = 0, tPaid = 0;
+    var pmiEnd = null, stalled = false;
+    var cap = Math.max(o.n * 2, 3000);
+    for (var k = 1; bal > 0.004 && k <= cap; k++) {
+      var interest = round2(bal * r);
+      var principal = round2(o.payment - interest);
+      // On the last scheduled payment, settle any cents left over from rounding.
+      if (principal > bal || k >= o.n) principal = bal;
+      if (principal < 0) principal = 0;
+      var extra = (o.extra || 0) + (k === o.oneTimeAt ? (o.oneTime || 0) : 0);
+      extra = Math.max(0, Math.min(round2(extra), round2(bal - principal)));
+      if (principal <= 0 && extra <= 0) { stalled = true; break; }
+      var pmi = (o.pmiPer > 0 && bal > o.pmiStop + 0.004) ? o.pmiPer : 0;
+      var date = periodDate(o.start, o.freq, k);
+      if (pmi > 0) pmiEnd = date;
+      bal = round2(bal - principal - extra);
+      var escrow = o.escrowPer || 0;
+      var paid = round2(principal + interest + extra + pmi + escrow);
+      rows.push({ k: k, date: date, principal: principal, interest: interest, extra: extra, pmi: pmi, escrow: escrow, paid: paid, balance: bal });
+      tInt += interest; tPrin += principal; tExtra += extra; tPmi += pmi; tEsc += escrow; tPaid += paid;
+    }
+    return {
+      rows: rows,
+      stalled: stalled || bal > 0.004,
+      totalInterest: round2(tInt), totalPrincipal: round2(tPrin), totalExtra: round2(tExtra),
+      totalPmi: round2(tPmi), totalEscrow: round2(tEsc), totalPaid: round2(tPaid),
+      periods: rows.length,
+      payoffDate: rows.length ? rows[rows.length - 1].date : o.start,
+      pmiEnd: pmiEnd
+    };
+  }
+
+  function buildLoan(o) {
+    var ppy = FREQ_INFO[o.freq].ppy, pi, n;
+    var nm = Math.max(1, Math.round(o.years * 12));
+    var monthlyPI = round2(pmt(o.principal, o.apr / 100 / 12, nm));
+    if (o.freq === 'accelerated') {
+      // Half the monthly payment every two weeks: 26 half-payments = 13 monthly payments a year.
+      pi = round2(monthlyPI / 2);
+      n = Math.max(1, Math.round(o.years * 26));
+    } else {
+      n = Math.max(1, Math.round(o.years * ppy));
+      pi = round2(pmt(o.principal, o.apr / 100 / ppy, n));
+    }
+    var common = {
+      principal: o.principal, apr: o.apr, ppy: ppy, n: n, payment: pi, freq: o.freq, start: o.start,
+      pmiPer: o.pmiPer || 0, pmiStop: o.pmiStop || 0, escrowPer: o.escrowPer || 0
+    };
+    var hasExtra = o.extra > 0 || (o.oneTime > 0 && o.oneTimeAt >= 1);
+    var main = amortize(Object.assign({}, common, { extra: o.extra || 0, oneTime: o.oneTime || 0, oneTimeAt: o.oneTimeAt || 0 }));
+    var base = hasExtra ? amortize(common) : null;
+    var accel = null;
+    if (o.freq === 'accelerated') {
+      var monthly = amortize(Object.assign({}, common, { ppy: 12, n: nm, payment: monthlyPI, freq: 'monthly', pmiPer: 0, escrowPer: 0 }));
+      var ab = base || main;
+      accel = { interestSaved: round2(monthly.totalInterest - ab.totalInterest), months: monthsBetween(ab.payoffDate, monthly.payoffDate) };
+    }
+    return { pi: pi, ppy: ppy, n: n, main: main, base: base, hasExtra: hasExtra, accel: accel };
+  }
+
+  function aggregateYears(rows, ppy) {
+    var years = [];
+    rows.forEach(function (r) {
+      var i = Math.ceil(r.k / ppy) - 1;
+      if (!years[i]) years[i] = { year: i + 1, principal: 0, extra: 0, interest: 0, pmi: 0, escrow: 0, paid: 0, balance: 0, end: r.date, count: 0 };
+      var y = years[i];
+      y.principal += r.principal; y.extra += r.extra; y.interest += r.interest;
+      y.pmi += r.pmi; y.escrow += r.escrow; y.paid += r.paid;
+      y.balance = r.balance; y.end = r.date; y.count++;
+    });
+    return years;
+  }
+
+  /* =========================================================
+     Inputs: defaults and form definitions
+     ========================================================= */
+  function defaults(t) {
+    var start = nextMonthFirst();
+    if (t === 'general') return { amount: 25000, rate: 8.5, term: 5, termUnit: 'years', freq: 'monthly', start: start, extra: 0, oneTime: 0, oneTimeAt: 12 };
+    if (t === 'mortgage') return {
+      price: 400000, downAmt: 40000, downPct: 10, downMode: 'pct', rate: 6.25, term: 30,
+      taxAmt: 4000, taxPct: 1, taxMode: 'pct', insurance: 1800, pmiRate: 0.5, hoa: 0,
+      freq: 'monthly', start: start, extra: 0, oneTime: 0, oneTimeAt: 12
+    };
+    return {
+      price: 35000, down: 3000, trade: 0, owed: 0, tradeTaxCredit: true,
+      salesTax: 7, fees: 800, financeExtras: true, rate: 7, term: 60,
+      start: start, extra: 0, oneTime: 0, oneTimeAt: 12
+    };
+  }
+
+  var freqField = {
+    key: 'freq', label: 'How often you pay', kind: 'select', options: FREQS,
+    hint: function (v) {
+      if (v.freq === 'accelerated') return 'Half your monthly payment every two weeks. That adds up to 13 monthly payments a year, so the loan ends sooner.';
+      if (v.freq === 'biweekly') return '26 payments a year, sized so the loan ends on its original term.';
+      return '';
+    }
+  };
+  var startField = { key: 'start', label: 'First payment date', kind: 'date' };
+  var rateField = { key: 'rate', label: 'Interest rate', kind: 'pct', hint: 'Annual rate (APR)' };
+
+  var FORMS = {
+    general: [
+      { legend: 'The loan', rows: [
+        [{ key: 'amount', label: 'Loan amount', kind: 'money' }],
+        [rateField, { key: 'term', label: 'Loan term', kind: 'term' }]
+      ] },
+      { legend: 'Payments', rows: [[freqField], [startField]] }
+    ],
+    mortgage: [
+      { legend: 'The home', rows: [
+        [{ key: 'price', label: 'Home price', kind: 'money' }],
+        [{ key: 'down', label: 'Down payment', kind: 'linked', amt: 'downAmt', pct: 'downPct', pctOf: 'the home price' }]
+      ] },
+      { legend: 'The loan', rows: [
+        [rateField, { key: 'term', label: 'Loan term', kind: 'select', options: [30, 25, 20, 15, 10].map(function (y) { return { value: y, label: y + ' years' }; }) }]
+      ] },
+      { legend: 'Taxes, insurance and dues', rows: [
+        [{ key: 'tax', label: 'Property tax per year', kind: 'linked', amt: 'taxAmt', pct: 'taxPct', pctOf: 'the home price' }],
+        [{ key: 'insurance', label: 'Home insurance per year', kind: 'money' }],
+        [{ key: 'pmiRate', label: 'PMI per year', kind: 'pct', hint: 'Charged while you owe more than 80% of the price.' },
+         { key: 'hoa', label: 'HOA dues per month', kind: 'money' }]
+      ] },
+      { legend: 'Payments', rows: [[freqField], [startField]] }
+    ],
+    auto: [
+      { legend: 'The car', rows: [
+        [{ key: 'price', label: 'Vehicle price', kind: 'money' }],
+        [{ key: 'down', label: 'Down payment', kind: 'money' }],
+        [{ key: 'trade', label: 'Trade-in value', kind: 'money' }, { key: 'owed', label: 'Owed on trade-in', kind: 'money' }],
+        [{ key: 'tradeTaxCredit', label: 'Trade-in lowers the taxed price', kind: 'check', hint: 'True in most states.' }]
+      ] },
+      { legend: 'Taxes and fees', rows: [
+        [{ key: 'salesTax', label: 'Sales tax', kind: 'pct' }, { key: 'fees', label: 'Fees', kind: 'money', hint: 'Title, registration and dealer fees' }],
+        [{ key: 'financeExtras', label: 'Roll taxes and fees into the loan', kind: 'check' }]
+      ] },
+      { legend: 'The loan', rows: [
+        [rateField, { key: 'term', label: 'Loan term', kind: 'select', options: [36, 48, 60, 72, 84].map(function (m) { return { value: m, label: m + ' months' }; }) }],
+        [startField]
+      ] }
+    ]
+  };
+  var EXTRA_GROUP = { legend: 'Extra payments', note: 'Optional. Extra money goes straight to principal.', rows: [
+    [{ key: 'extra', label: 'Extra with every payment', kind: 'money' }],
+    [{ key: 'oneTime', label: 'One-time extra', kind: 'money' }, { key: 'oneTimeAt', label: 'With payment number', kind: 'int' }]
+  ] };
+
+  /* =========================================================
+     State and persistence
+     ========================================================= */
+  var state = { type: 'mortgage', values: {}, view: 'payment', compare: [] };
+  TYPES.forEach(function (t) { state.values[t] = defaults(t); });
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return;
+      if (TYPES.indexOf(s.type) >= 0) state.type = s.type;
+      if (s.view === 'payment' || s.view === 'yearly') state.view = s.view;
+      TYPES.forEach(function (t) {
+        var saved = s.values && s.values[t];
+        if (!saved || typeof saved !== 'object') return;
+        var def = defaults(t);
+        Object.keys(def).forEach(function (k) {
+          var sv = saved[k], dv = def[k];
+          if (typeof dv === 'number' && (typeof sv === 'number' || sv === null)) state.values[t][k] = sv === null ? NaN : sv;
+          else if (typeof dv === typeof sv) state.values[t][k] = sv;
+        });
+      });
+      if (Array.isArray(s.compare)) {
+        state.compare = s.compare.filter(function (c) {
+          return c && typeof c.title === 'string' && typeof c.detail === 'string' && typeof c.payment === 'number' &&
+            typeof c.interest === 'number' && typeof c.totalPaid === 'number' && typeof c.payoff === 'string';
+        }).slice(0, 6);
+      }
+    } catch (e) { /* storage unavailable: start fresh */ }
+  }
+  var saveQueued = false;
+  function persist() {
+    if (saveQueued) return;
+    saveQueued = true;
+    setTimeout(function () {
+      saveQueued = false;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    }, 250);
+  }
+
+  /* =========================================================
+     Form building
+     ========================================================= */
+  function buildForms() {
+    var host = $('#panels');
+    TYPES.forEach(function (t) {
+      var panel = el('div', 'panel');
+      panel.dataset.panel = t;
+      FORMS[t].concat([EXTRA_GROUP]).forEach(function (g) {
+        var fs = el('fieldset', 'group');
+        fs.appendChild(el('legend', null, g.legend));
+        if (g.note) fs.appendChild(el('p', 'group-note', g.note));
+        g.rows.forEach(function (row) {
+          var r = el('div', 'row');
+          r.style.setProperty('--cols', row.length);
+          row.forEach(function (f) { r.appendChild(buildField(t, f)); });
+          fs.appendChild(r);
+        });
+        panel.appendChild(fs);
+      });
+      host.appendChild(panel);
+    });
+  }
+
+  function textInput(id, key, kind, ariaLabel) {
+    var i = el('input');
+    i.type = 'text';
+    i.id = id;
+    i.dataset.key = key;
+    i.dataset.kind = kind;
+    i.inputMode = kind === 'int' ? 'numeric' : 'decimal';
+    i.spellcheck = false;
+    if (ariaLabel) i.setAttribute('aria-label', ariaLabel);
+    return i;
+  }
+  function control(input, prefix, suffix) {
+    var c = el('div', 'control');
+    if (prefix) { var p = el('span', 'affix', prefix); p.setAttribute('aria-hidden', 'true'); c.appendChild(p); }
+    c.appendChild(input);
+    if (suffix) { var s = el('span', 'affix', suffix); s.setAttribute('aria-hidden', 'true'); c.appendChild(s); }
+    return c;
+  }
+
+  function buildField(t, f) {
+    var id = t + '-' + f.key;
+    var w = el('div', 'field');
+    w.dataset.field = f.key;
+    var hint = el('p', 'hint');
+    hint.id = id + '-hint';
+    var err = el('p', 'error');
+    err.id = id + '-err';
+    err.hidden = true;
+    if (typeof f.hint === 'string') hint.textContent = f.hint;
+    if (typeof f.hint === 'function') hint.dataset.dynamic = f.key;
+    var described = hint.id + ' ' + err.id;
+    var inputs = [];
+
+    if (f.kind === 'check') {
+      var lab = el('label', 'check');
+      var cb = el('input');
+      cb.type = 'checkbox'; cb.id = id; cb.dataset.key = f.key;
+      lab.appendChild(cb);
+      lab.appendChild(el('span', null, f.label));
+      w.appendChild(lab);
+      inputs.push(cb);
+    } else if (f.kind === 'linked') {
+      var labelId = id + '-label';
+      var pl = el('p', 'field-label', f.label);
+      pl.id = labelId;
+      w.appendChild(pl);
+      var grp = el('div', 'linked');
+      grp.setAttribute('role', 'group');
+      grp.setAttribute('aria-labelledby', labelId);
+      var a = textInput(t + '-' + f.amt, f.amt, 'money', f.label + ' in dollars');
+      var p = textInput(t + '-' + f.pct, f.pct, 'pct', f.label + ' as a percent of ' + f.pctOf);
+      grp.appendChild(control(a, '$'));
+      grp.appendChild(control(p, null, '%'));
+      w.appendChild(grp);
+      inputs.push(a, p);
+    } else {
+      var l = el('label', 'field-label', f.label);
+      l.htmlFor = id;
+      w.appendChild(l);
+      if (f.kind === 'money') { var mi = textInput(id, f.key, 'money'); w.appendChild(control(mi, '$')); inputs.push(mi); }
+      else if (f.kind === 'pct') { var pi = textInput(id, f.key, 'pct'); w.appendChild(control(pi, null, '%')); inputs.push(pi); }
+      else if (f.kind === 'int') { var ii = textInput(id, f.key, 'int'); w.appendChild(control(ii)); inputs.push(ii); }
+      else if (f.kind === 'date') {
+        var di = el('input'); di.type = 'date'; di.id = id; di.dataset.key = f.key;
+        w.appendChild(control(di)); inputs.push(di);
+      } else if (f.kind === 'select') {
+        var c = el('div', 'control control--select');
+        var s = el('select'); s.id = id; s.dataset.key = f.key;
+        f.options.forEach(function (o) { var op = el('option', null, o.label); op.value = String(o.value); s.appendChild(op); });
+        if (typeof f.options[0].value === 'number') s.dataset.num = '1';
+        c.appendChild(s); w.appendChild(c); inputs.push(s);
+      } else if (f.kind === 'term') {
+        var tc = el('div', 'control');
+        var ti = textInput(id, 'term', 'num');
+        var unit = el('span', 'unit');
+        var us = el('select'); us.dataset.key = 'termUnit'; us.setAttribute('aria-label', 'Term unit');
+        ['years', 'months'].forEach(function (u) { var op = el('option', null, u); op.value = u; us.appendChild(op); });
+        unit.appendChild(us);
+        tc.appendChild(ti); tc.appendChild(unit);
+        w.appendChild(tc); inputs.push(ti, us);
+      }
+    }
+    inputs.forEach(function (i) { i.setAttribute('aria-describedby', described); });
+    w.appendChild(hint);
+    w.appendChild(err);
+    return w;
+  }
+
+  function formatField(input, val) {
+    if (!Number.isFinite(val)) return '';
+    var kind = input.dataset.kind;
+    if (kind === 'money') return numF.format(val);
+    if (kind === 'pct') return String(+val.toFixed(3));
+    return String(val);
+  }
+
+  function fillForm(t) {
+    var v = state.values[t];
+    $$('[data-panel="' + t + '"] [data-key]').forEach(function (i) {
+      var k = i.dataset.key, val = v[k];
+      if (i.type === 'checkbox') i.checked = !!val;
+      else if (i.tagName === 'SELECT') i.value = String(val);
+      else if (i.type === 'date') i.value = val || '';
+      else i.value = formatField(i, val);
+    });
+  }
+
+  // Down payment and property tax can be typed in dollars or as a percent of the price.
+  // Whichever was typed last stays fixed when the price changes.
+  function syncLinked() {
+    var v = state.values.mortgage, price = v.price;
+    if (Number.isFinite(price) && price > 0) {
+      if (v.downMode === 'pct' && Number.isFinite(v.downPct)) v.downAmt = round2(price * v.downPct / 100);
+      else if (v.downMode === 'amt' && Number.isFinite(v.downAmt)) v.downPct = +(v.downAmt / price * 100).toFixed(2);
+      if (v.taxMode === 'pct' && Number.isFinite(v.taxPct)) v.taxAmt = round2(price * v.taxPct / 100);
+      else if (v.taxMode === 'amt' && Number.isFinite(v.taxAmt)) v.taxPct = +(v.taxAmt / price * 100).toFixed(3);
+    }
+    ['downAmt', 'downPct', 'taxAmt', 'taxPct'].forEach(function (k) {
+      var i = document.getElementById('mortgage-' + k);
+      if (i && i !== document.activeElement) i.value = formatField(i, v[k]);
+    });
+  }
+
+  /* =========================================================
+     Calculations per loan type
+     ========================================================= */
+  function Checker() {
+    var e = {};
+    return { errors: e, need: function (ok, key, msg) { if (!ok && !e[key]) e[key] = msg; }, any: function () { return Object.keys(e).length > 0; } };
+  }
+  function commonChecks(v, chk) {
+    chk.need(Number.isFinite(v.rate) && v.rate >= 0 && v.rate <= 60, 'rate', 'Enter a rate from 0% to 60%.');
+    chk.need(!!fromISO(v.start), 'start', 'Pick the date of your first payment.');
+    chk.need(opt(v.extra) >= 0, 'extra', "Extra payments can't be negative.");
+    chk.need(opt(v.oneTime) >= 0, 'oneTime', "Extra payments can't be negative.");
+    if (opt(v.oneTime) > 0) chk.need(Number.isInteger(v.oneTimeAt) && v.oneTimeAt >= 1, 'oneTimeAt', 'Enter a payment number, like 12.');
+  }
+  function loanArgs(v, principal, years, freq, more) {
+    return Object.assign({
+      principal: principal, apr: v.rate, years: years, freq: freq, start: fromISO(v.start),
+      extra: opt(v.extra), oneTime: opt(v.oneTime), oneTimeAt: opt(v.oneTime) > 0 ? v.oneTimeAt : 0
+    }, more || {});
+  }
+  function postChecks(v, loan, chk) {
+    var scheduled = (loan.base || loan.main).periods;
+    if (opt(v.oneTime) > 0 && v.oneTimeAt > scheduled) chk.need(false, 'oneTimeAt', 'This loan has ' + scheduled + ' payments. Use a number from 1 to ' + scheduled + '.');
+    if (loan.main.stalled) chk.need(false, 'rate', "At this rate the payment doesn't cover the interest. Check the amount, rate and term.");
+  }
+  function extrasText(v) {
+    var parts = [];
+    if (opt(v.extra) > 0) parts.push(fmt0(v.extra) + ' extra per payment');
+    if (opt(v.oneTime) > 0) parts.push(fmt0(v.oneTime) + ' extra with payment ' + v.oneTimeAt);
+    return parts.length ? ', plus ' + parts.join(' and ') : '';
+  }
+  function termWords(v) {
+    if (v.termUnit === 'months') return v.term + (v.term === 1 ? ' month' : ' months');
+    return v.term + (v.term === 1 ? ' year' : ' years');
+  }
+
+  function computeGeneral(v) {
+    var chk = Checker();
+    chk.need(v.amount > 0, 'amount', 'Enter a loan amount above $0.');
+    var months = v.termUnit === 'months' ? v.term : v.term * 12;
+    chk.need(Number.isFinite(months) && months >= 1 && months <= 600, 'term', 'Enter a term from 1 month to 50 years.');
+    commonChecks(v, chk);
+    if (chk.any()) return { errors: chk.errors };
+    var principal = round2(v.amount);
+    var loan = buildLoan(loanArgs(v, principal, months / 12, v.freq));
+    postChecks(v, loan, chk);
+    if (chk.any()) return { errors: chk.errors };
+    var m = loan.main;
+    return finish({
+      type: 'general', v: v, loan: loan, principal: principal, freq: v.freq,
+      payment: loan.pi, items: [],
+      sub: 'Principal and interest on ' + fmt(principal),
+      ledger: [
+        { label: 'Loan amount', value: fmt(principal) },
+        { label: 'Total interest', value: fmt(m.totalInterest) },
+        { label: 'Total of payments', value: fmt(m.totalPaid), strong: true },
+        { label: 'Number of payments', value: String(m.periods) },
+        { label: 'Payoff date', value: fmtMonth(m.payoffDate) }
+      ],
+      detail: fmt0(principal) + ' at ' + fmtPct(v.rate) + ' for ' + termWords(v) + ', ' + FREQ_INFO[v.freq].words + extrasText(v)
+    });
+  }
+
+  function computeMortgage(v) {
+    var chk = Checker();
+    var price = v.price;
+    chk.need(price > 0, 'price', 'Enter a home price above $0.');
+    var down = v.downMode === 'amt' ? v.downAmt : (Number.isFinite(v.downPct) && price > 0 ? price * v.downPct / 100 : NaN);
+    if (price > 0) {
+      chk.need(Number.isFinite(down) && down >= 0, 'down', 'Enter a down payment of $0 or more.');
+      if (Number.isFinite(down)) chk.need(down < price, 'down', 'The down payment has to be less than the home price.');
+    }
+    var taxAnnual = v.taxMode === 'amt' ? opt(v.taxAmt) : (price > 0 ? price * opt(v.taxPct) / 100 : 0);
+    chk.need(taxAnnual >= 0, 'tax', "Property tax can't be negative.");
+    chk.need(opt(v.insurance) >= 0, 'insurance', "Insurance can't be negative.");
+    chk.need(opt(v.pmiRate) >= 0 && opt(v.pmiRate) <= 5, 'pmiRate', 'Enter a PMI rate from 0% to 5%.');
+    chk.need(opt(v.hoa) >= 0, 'hoa', "HOA dues can't be negative.");
+    commonChecks(v, chk);
+    if (chk.any()) return { errors: chk.errors };
+
+    var ppy = FREQ_INFO[v.freq].ppy;
+    var loanAmt = round2(price - down);
+    var pmiOn = loanAmt / price > 0.8 && opt(v.pmiRate) > 0;
+    var pmiPer = pmiOn ? round2(loanAmt * v.pmiRate / 100 / ppy) : 0;
+    var taxPer = round2(taxAnnual / ppy);
+    var insPer = round2(opt(v.insurance) / ppy);
+    var hoaPer = round2(opt(v.hoa) * 12 / ppy);
+    var loan = buildLoan(loanArgs(v, loanAmt, v.term, v.freq, {
+      pmiPer: pmiPer, pmiStop: price * 0.78, escrowPer: round2(taxPer + insPer + hoaPer)
+    }));
+    postChecks(v, loan, chk);
+    if (chk.any()) return { errors: chk.errors };
+    var m = loan.main;
+
+    var items = [{ label: 'Principal and interest', amount: loan.pi, c: 'principal' }];
+    if (taxPer > 0) items.push({ label: 'Property tax', amount: taxPer, c: 'tax' });
+    if (insPer > 0) items.push({ label: 'Home insurance', amount: insPer, c: 'ins' });
+    if (pmiPer > 0) items.push({ label: 'PMI', amount: pmiPer, c: 'pmi', note: m.pmiEnd ? 'until ' + fmtMonth(m.pmiEnd) : '' });
+    if (hoaPer > 0) items.push({ label: 'HOA dues', amount: hoaPer, c: 'hoa' });
+    var payment = round2(items.reduce(function (s, i) { return s + i.amount; }, 0));
+
+    var ledger = [
+      { label: 'Loan amount', value: fmt(loanAmt) },
+      { label: 'Down payment', value: fmt(down), note: (+(down / price * 100).toFixed(2)) + '% of the price' },
+      { label: 'Total interest', value: fmt(m.totalInterest) }
+    ];
+    if (m.totalPmi > 0) ledger.push({ label: 'Total PMI', value: fmt(m.totalPmi), note: 'Stops after ' + fmtMonth(m.pmiEnd) });
+    if (m.totalEscrow > 0) ledger.push({ label: 'Taxes, insurance and dues', value: fmt(m.totalEscrow) });
+    ledger.push({ label: 'Total of all payments', value: fmt(m.totalPaid), strong: true });
+    ledger.push({ label: 'Payoff date', value: fmtMonth(m.payoffDate) });
+
+    return finish({
+      type: 'mortgage', v: v, loan: loan, principal: loanAmt, freq: v.freq,
+      payment: payment, items: items.length > 1 ? items : [],
+      sub: items.length > 1 ? 'Principal, interest and the costs below' : 'Principal and interest on ' + fmt(loanAmt),
+      ledger: ledger,
+      detail: fmt0(loanAmt) + ' at ' + fmtPct(v.rate) + ' for ' + v.term + ' years, ' + FREQ_INFO[v.freq].words + extrasText(v)
+    });
+  }
+
+  function computeAuto(v) {
+    var chk = Checker();
+    chk.need(v.price > 0, 'price', 'Enter a vehicle price above $0.');
+    chk.need(opt(v.down) >= 0, 'down', "The down payment can't be negative.");
+    chk.need(opt(v.trade) >= 0, 'trade', "Trade-in value can't be negative.");
+    chk.need(opt(v.owed) >= 0, 'owed', "The amount owed can't be negative.");
+    chk.need(opt(v.fees) >= 0, 'fees', "Fees can't be negative.");
+    chk.need(opt(v.salesTax) >= 0 && opt(v.salesTax) <= 25, 'salesTax', 'Enter a sales tax rate from 0% to 25%.');
+    commonChecks(v, chk);
+    if (chk.any()) return { errors: chk.errors };
+
+    var price = v.price, down = opt(v.down), trade = opt(v.trade), owed = opt(v.owed), fees = opt(v.fees);
+    var taxable = Math.max(0, price - (v.tradeTaxCredit ? trade : 0));
+    var tax = round2(taxable * opt(v.salesTax) / 100);
+    var negEq = round2(Math.max(0, owed - trade));
+    var financed = round2(price - down - trade + owed + (v.financeExtras ? tax + fees : 0));
+    chk.need(financed > 0, 'down', "Your down payment and trade-in cover the whole cost, so there's nothing to finance.");
+    if (chk.any()) return { errors: chk.errors };
+    var due = round2(down + (v.financeExtras ? 0 : tax + fees));
+    var loan = buildLoan(loanArgs(v, financed, v.term / 12, 'monthly'));
+    postChecks(v, loan, chk);
+    if (chk.any()) return { errors: chk.errors };
+    var m = loan.main;
+    var paidHow = v.financeExtras ? 'In the loan' : 'Paid at signing';
+
+    var ledger = [
+      { label: 'Amount financed', value: fmt(financed) },
+      { label: 'Sales tax', value: fmt(tax), note: paidHow },
+      { label: 'Fees', value: fmt(fees), note: paidHow }
+    ];
+    if (negEq > 0) ledger.push({ label: 'Trade-in balance rolled in', value: fmt(negEq), note: 'You owe more than the trade-in is worth' });
+    ledger.push({ label: 'Due at signing', value: fmt(due) });
+    ledger.push({ label: 'Total interest', value: fmt(m.totalInterest) });
+    ledger.push({ label: 'Total of loan payments', value: fmt(m.totalPaid), strong: true });
+    ledger.push({ label: 'Total cost of the car', value: fmt(round2(price + tax + fees + m.totalInterest)), note: 'Price, tax, fees and interest' });
+    ledger.push({ label: 'Payoff date', value: fmtMonth(m.payoffDate) });
+
+    return finish({
+      type: 'auto', v: v, loan: loan, principal: financed, freq: 'monthly',
+      payment: loan.pi, items: [],
+      sub: 'Principal and interest on ' + fmt(financed) + ' financed',
+      ledger: ledger,
+      detail: fmt0(financed) + ' financed at ' + fmtPct(v.rate) + ' for ' + v.term + ' months' + extrasText(v)
+    });
+  }
+
+  function finish(m) {
+    var loan = m.loan, main = loan.main, info = FREQ_INFO[m.freq];
+    m.noun = info.noun + ' payment';
+    m.start = main.rows.length ? main.rows[0].date : fromISO(m.v.start);
+    m.extraPer = opt(m.v.extra);
+    if (loan.hasExtra && loan.base) {
+      var months = monthsBetween(main.payoffDate, loan.base.payoffDate);
+      m.savings = [
+        { label: 'Interest saved', value: fmt(round2(loan.base.totalInterest - main.totalInterest)), good: true },
+        { label: 'Paid off sooner by', value: durationText(months), note: 'Instead of ' + fmtMonth(loan.base.payoffDate) }
+      ];
+    }
+    if (loan.accel) {
+      m.accelRows = [
+        { label: 'Interest saved', value: fmt(loan.accel.interestSaved), good: true },
+        { label: 'Paid off sooner by', value: durationText(loan.accel.months) }
+      ];
+    }
+    m.compare = {
+      title: TYPE_LABEL[m.type],
+      detail: m.detail,
+      payment: m.payment,
+      per: info.per,
+      interest: main.totalInterest,
+      totalPaid: main.totalPaid,
+      payoff: toISO(main.payoffDate)
+    };
+    return m;
+  }
+
+  var COMPUTE = { general: computeGeneral, mortgage: computeMortgage, auto: computeAuto };
+
+  /* =========================================================
+     Rendering: results
+     ========================================================= */
+  var model = null, lastGood = null;
+
+  function showErrors(t, errors) {
+    $$('[data-panel="' + t + '"] .field').forEach(function (w) {
+      var key = w.dataset.field;
+      var msg = errors[key];
+      var err = w.querySelector('.error');
+      w.classList.toggle('has-error', !!msg);
+      err.hidden = !msg;
+      err.textContent = msg || '';
+      $$('[data-key]', w).forEach(function (i) {
+        if (msg) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid');
+      });
+    });
+  }
+
+  function updateHints(t) {
+    var v = state.values[t];
+    $$('[data-panel="' + t + '"] .hint[data-dynamic]').forEach(function (h) {
+      if (h.dataset.dynamic === 'freq') h.textContent = freqField.hint(v);
+    });
+    $$('[data-panel="' + t + '"] .hint').forEach(function (h) { h.hidden = !h.textContent; });
+  }
+
+  function setAmount(value) {
+    var s = usdF.format(value), i = s.lastIndexOf('.');
+    var vis = $('#amountVisual');
+    vis.textContent = '';
+    vis.appendChild(el('span', 'amt-d', s.slice(0, i)));
+    vis.appendChild(el('span', 'amt-c', s.slice(i)));
+    $('#amountText').textContent = s;
+  }
+
+  function ledgerRow(r) {
+    var row = el('div', 'ledger-row' + (r.strong ? ' strong' : '') + (r.good ? ' good' : '') + (r.note ? ' has-note' : ''));
+    var dt = el('dt', null, r.label);
+    if (r.note) dt.appendChild(el('span', 'note', r.note));
+    var lead = el('span', 'leader');
+    lead.setAttribute('aria-hidden', 'true');
+    row.appendChild(dt);
+    row.appendChild(lead);
+    row.appendChild(el('dd', null, r.value));
+    return row;
+  }
+
+  function renderResults(m) {
+    var saveBtn = $('#saveBtn');
+    if (m.errors) {
+      $('#amountVisual').textContent = '$–';
+      $('#amountText').textContent = 'Not available';
+      $('#amountSub').textContent = 'Fix the highlighted fields to see your payment.';
+      $('#amountExtra').hidden = true;
+      $('#splitBar').hidden = true;
+      $('#items').hidden = true;
+      $('#ledger').classList.add('is-stale');
+      $('#peekAmount').textContent = 'Check your inputs';
+      saveBtn.disabled = true;
+      return;
+    }
+    saveBtn.disabled = false;
+    $('#ledger').classList.remove('is-stale');
+    $('#peekLabel').textContent = m.noun;
+    $('#peekAmount').textContent = fmt(m.payment);
+    var main = m.loan.main;
+
+    $('#stubType').textContent = TYPE_LABEL[m.type];
+    $('#stubCount').textContent = '1 of ' + main.periods;
+    $('#stubFirst').textContent = fmtDate(m.start);
+    $('#stubLast').textContent = fmtMonth(main.payoffDate);
+
+    $('#amountLabel').textContent = m.noun;
+    setAmount(m.payment);
+    $('#amountSub').textContent = m.sub;
+
+    var ex = $('#amountExtra');
+    if (m.extraPer > 0) {
+      ex.hidden = false;
+      ex.textContent = '';
+      ex.appendChild(document.createTextNode('With ' + fmt(m.extraPer) + ' extra, you pay '));
+      ex.appendChild(el('strong', null, fmt(round2(m.payment + m.extraPer))));
+    } else ex.hidden = true;
+
+    var bar = $('#splitBar'), list = $('#items');
+    bar.textContent = '';
+    list.textContent = '';
+    if (m.items.length) {
+      var total = m.items.reduce(function (s, i) { return s + i.amount; }, 0);
+      m.items.forEach(function (it) {
+        var seg = el('span', 'c-' + it.c);
+        seg.style.flex = String(it.amount / total);
+        bar.appendChild(seg);
+        var li = el('li', 'c-' + it.c);
+        var sw = el('span', 'sw'); sw.setAttribute('aria-hidden', 'true');
+        var lbl = el('span', 'lbl', it.label);
+        if (it.note) { lbl.appendChild(document.createTextNode(' ')); lbl.appendChild(el('span', 'note', it.note)); }
+        li.appendChild(sw); li.appendChild(lbl); li.appendChild(el('span', 'val', fmt(it.amount)));
+        list.appendChild(li);
+      });
+      bar.hidden = false; list.hidden = false;
+    } else { bar.hidden = true; list.hidden = true; }
+
+    var ledger = $('#ledger');
+    ledger.textContent = '';
+    m.ledger.forEach(function (r) { ledger.appendChild(ledgerRow(r)); });
+    if (m.savings) {
+      ledger.appendChild(el('div', 'ledger-heading', 'With your extra payments'));
+      m.savings.forEach(function (r) { ledger.appendChild(ledgerRow(r)); });
+    }
+    if (m.accelRows) {
+      ledger.appendChild(el('div', 'ledger-heading', 'Accelerated payments compared with monthly'));
+      m.accelRows.forEach(function (r) { ledger.appendChild(ledgerRow(r)); });
+    }
+  }
+
+  /* =========================================================
+     Rendering: charts (hand-built SVG)
+     ========================================================= */
+  var tip = $('#tip');
+  var charts = {
+    balance: { host: $('#balancePlot'), idx: null, info: null },
+    years: { host: $('#yearPlot'), idx: null, info: null }
+  };
+
+  function niceStep(range, count) {
+    var raw = range / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+  }
+  function ticksTo(max, count) {
+    if (!(max > 0)) return [0, 1];
+    var s = niceStep(max, count), top = Math.ceil(max / s - 1e-9) * s, out = [];
+    for (var v = 0; v <= top + s / 1e6; v += s) out.push(Math.round(v * 1e6) / 1e6);
+    return out;
+  }
+  function roundTopRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h));
+    return 'M' + x + ',' + (y + h) + 'V' + (y + r) +
+      'A' + r + ',' + r + ' 0 0 1 ' + (x + r) + ',' + y +
+      'H' + (x + w - r) +
+      'A' + r + ',' + r + ' 0 0 1 ' + (x + w) + ',' + (y + r) +
+      'V' + (y + h) + 'Z';
+  }
+
+  function legendItems(ul, items) {
+    ul.textContent = '';
+    items.forEach(function (it) {
+      var li = el('li', 'c-' + it.c);
+      var k = el('span', it.shape === 'line' ? 'k-line' : 'k-rect');
+      k.setAttribute('aria-hidden', 'true');
+      li.appendChild(k);
+      li.appendChild(document.createTextNode(it.label));
+      ul.appendChild(li);
+    });
+  }
+
+  function showTip(title, rows, clientX, clientY) {
+    tip.textContent = '';
+    tip.appendChild(el('div', 'tip-title', title));
+    rows.forEach(function (r) {
+      var row = el('div', 'tip-row' + (r.c ? ' c-' + r.c : ''));
+      row.appendChild(el('span', 'tip-key' + (r.c ? '' : ' none')));
+      row.appendChild(el('strong', null, r.value));
+      row.appendChild(el('span', 'lbl', r.label));
+      tip.appendChild(row);
+    });
+    tip.hidden = false;
+    var w = tip.offsetWidth, h = tip.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    var x = clientX + 16, y = clientY - h - 12;
+    if (x + w > vw - 8) x = clientX - w - 16;
+    if (x < 8) x = 8;
+    if (y < 8) y = clientY + 16;
+    if (y + h > vh - 8) y = vh - h - 8;
+    tip.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  }
+  function hideTip() { tip.hidden = true; }
+
+  function drawBalance(m) {
+    var c = charts.balance, host = c.host;
+    var W = Math.max(260, host.clientWidth), H = W < 480 ? 220 : 260;
+    var M = { l: 54, r: 14, t: 12, b: 28 }, pw = W - M.l - M.r, ph = H - M.t - M.b;
+    var loan = m.loan, ppy = loan.ppy, P = m.principal;
+    var series = loan.base
+      ? [{ c: 'principal', label: 'Scheduled', s: loan.base }, { c: 'saved', label: 'With extra payments', s: loan.main }]
+      : [{ c: 'principal', label: 'Balance', s: loan.main }];
+    var maxK = Math.max.apply(null, series.map(function (x) { return x.s.periods; }));
+    var spanYears = Math.max(maxK / ppy, 1 / ppy);
+    var yt = ticksTo(P, 4), yTop = yt[yt.length - 1];
+    function X(k) { return M.l + (k / ppy) / spanYears * pw; }
+    function Y(v) { return M.t + ph - (v / yTop) * ph; }
+
+    var root = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
+    var grid = svg('g', null, root);
+    yt.forEach(function (v) {
+      svg('line', { x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v), 'class': v === 0 ? 'base-line' : 'grid-line' }, grid);
+      svg('text', { x: M.l - 8, y: Y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle', 'class': 'tick' }, grid).textContent = fmtAxis(v, yTop);
+    });
+    var steps = [1, 2, 5, 10, 20], step = steps[steps.length - 1];
+    for (var i = 0; i < steps.length; i++) if (spanYears / steps[i] <= (W < 480 ? 4 : 6)) { step = steps[i]; break; }
+    for (var t = 0; t <= spanYears + 1e-9; t += step) {
+      var k = Math.round(t * ppy);
+      var d = periodDate(m.start, m.freq, Math.max(1, k + 1));
+      svg('text', { x: X(k), y: H - 8, 'text-anchor': t === 0 ? 'start' : 'middle', 'class': 'tick' }, grid).textContent = String(d.getFullYear());
+    }
+
+    series.forEach(function (sr, si) {
+      var pts = [[X(0), Y(P)]].concat(sr.s.rows.map(function (r) { return [X(r.k), Y(r.balance)]; }));
+      var dLine = 'M' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join('L');
+      var g = svg('g', { 'class': 'c-' + sr.c }, root);
+      if (series.length === 1) {
+        svg('path', { d: dLine + 'L' + pts[pts.length - 1][0].toFixed(1) + ',' + Y(0) + 'L' + X(0) + ',' + Y(0) + 'Z', 'class': 'series-area' }, g);
+      }
+      svg('path', { d: dLine, 'class': 'series-line' }, g);
+      svg('circle', { cx: X(sr.s.periods), cy: Y(0), r: 4, 'class': 'marker' }, g);
+    });
+
+    var cross = svg('line', { y1: M.t, y2: M.t + ph, 'class': 'crosshair', visibility: 'hidden' }, root);
+    var dots = series.map(function (sr) {
+      return svg('circle', { r: 4, 'class': 'marker c-' + sr.c, visibility: 'hidden' }, root);
+    });
+    var hit = svg('rect', { x: M.l, y: M.t, width: pw, height: ph, 'class': 'hit' }, root);
+
+    host.textContent = '';
+    host.appendChild(root);
+
+    function balAt(sr, k) { return k === 0 ? P : (k > sr.s.periods ? 0 : sr.s.rows[k - 1].balance); }
+    function setIdx(k, clientX, clientY) {
+      k = Math.max(0, Math.min(maxK, k));
+      c.idx = k;
+      var x = X(k);
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+      series.forEach(function (sr, i) {
+        dots[i].setAttribute('cx', x); dots[i].setAttribute('cy', Y(balAt(sr, k))); dots[i].setAttribute('visibility', 'visible');
+      });
+      var title = k === 0 ? 'Before the first payment' : 'After payment ' + k + ', ' + fmtMonth(periodDate(m.start, m.freq, k));
+      var rows = series.map(function (sr) { return { c: sr.c, value: fmt(balAt(sr, k)), label: series.length > 1 ? sr.label : 'Balance' }; });
+      if (clientX == null) {
+        var rect = root.getBoundingClientRect();
+        clientX = rect.left + x; clientY = rect.top + Y(balAt(series[series.length - 1], k));
+      }
+      showTip(title, rows, clientX, clientY);
+    }
+    function clear() {
+      c.idx = null;
+      cross.setAttribute('visibility', 'hidden');
+      dots.forEach(function (d) { d.setAttribute('visibility', 'hidden'); });
+      hideTip();
+    }
+    hit.addEventListener('pointermove', function (e) {
+      var rect = root.getBoundingClientRect();
+      var k = Math.round(((e.clientX - rect.left - M.l) / pw) * spanYears * ppy);
+      setIdx(k, e.clientX, e.clientY);
+    });
+    hit.addEventListener('pointerleave', clear);
+    c.info = { setIdx: setIdx, clear: clear, maxK: maxK, step: ppy };
+
+    legendItems($('#balanceLegend'), series.length > 1 ? series.map(function (s) { return { c: s.c, label: s.label, shape: 'line' }; }) : []);
+    $('#balanceSub').textContent = series.length > 1
+      ? 'Your schedule compared with paying extra'
+      : 'What you still owe after each payment';
+    host.setAttribute('aria-label', 'Line chart of the remaining balance, falling from ' + fmt0(P) + ' to $0 by ' + fmtMonth(loan.main.payoffDate) + '.');
+  }
+
+  function drawYears(m) {
+    var c = charts.years, host = c.host;
+    var W = Math.max(260, host.clientWidth), H = W < 480 ? 220 : 260;
+    var M = { l: 54, r: 8, t: 12, b: 28 }, pw = W - M.l - M.r, ph = H - M.t - M.b;
+    var years = aggregateYears(m.loan.main.rows, m.loan.ppy);
+    var maxV = Math.max.apply(null, years.map(function (y) { return y.principal + y.extra + y.interest; }));
+    var yt = ticksTo(maxV, 4), yTop = yt[yt.length - 1];
+    function Y(v) { return M.t + ph - (v / yTop) * ph; }
+    var band = pw / years.length, bw = Math.min(24, Math.max(2, band * 0.66)), gap = bw >= 6 ? 2 : 1;
+
+    var root = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
+    var grid = svg('g', null, root);
+    yt.forEach(function (v) {
+      if (v === 0) return;
+      svg('line', { x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v), 'class': 'grid-line' }, grid);
+    });
+    yt.forEach(function (v) {
+      svg('text', { x: M.l - 8, y: Y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle', 'class': 'tick' }, grid).textContent = fmtAxis(v, yTop);
+    });
+    var lstep = [1, 2, 5, 10].find(function (s) { return years.length / s <= (W < 480 ? 6 : 9); }) || 10;
+
+    var cols = svg('g', { 'class': 'cols' }, root);
+    var colEls = years.map(function (y, i) {
+      var g = svg('g', { 'class': 'col' }, cols);
+      var x = M.l + i * band + (band - bw) / 2;
+      var pr = y.principal + y.extra;
+      var hp = (pr / yTop) * ph, hi = (y.interest / yTop) * ph;
+      var r = Math.min(4, bw / 2);
+      var both = hi >= 0.75 && hp >= 0.75;
+      if (hp > 0) {
+        var pg = svg('g', { 'class': 'c-principal' }, g);
+        if (hi < 0.75) svg('path', { d: roundTopRect(x, Y(0) - hp, bw, hp, r), 'class': 'bar' }, pg);
+        else svg('rect', { x: x, y: Y(0) - hp, width: bw, height: hp, 'class': 'bar' }, pg);
+      }
+      if (hi >= 0.75) {
+        var ig = svg('g', { 'class': 'c-interest' }, g);
+        var top = Y(0) - hp - (both ? gap : 0) - hi;
+        svg('path', { d: roundTopRect(x, top, bw, hi, r), 'class': 'bar' }, ig);
+      }
+      if (y.year === 1 || y.year % lstep === 0) {
+        svg('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle', 'class': 'tick' }, root).textContent = String(y.year);
+      }
+      return g;
+    });
+    svg('line', { x1: M.l, x2: W - M.r, y1: Y(0), y2: Y(0), 'class': 'base-line' }, root);
+    var hits = svg('g', null, root);
+    years.forEach(function (y, i) {
+      var h = svg('rect', { x: M.l + i * band, y: M.t, width: band, height: ph + 4, 'class': 'hit' }, hits);
+      h.addEventListener('pointermove', function (e) { setIdx(i, e.clientX, e.clientY); });
+    });
+    hits.addEventListener('pointerleave', function () { clear(); });
+
+    host.textContent = '';
+    host.appendChild(root);
+
+    var hasX = m.loan.hasExtra;
+    function setIdx(i, clientX, clientY) {
+      i = Math.max(0, Math.min(years.length - 1, i));
+      c.idx = i;
+      cols.classList.add('has-active');
+      colEls.forEach(function (g, j) { g.classList.toggle('on', j === i); });
+      var y = years[i];
+      var rows = [
+        { c: 'principal', value: fmt(y.principal + y.extra), label: hasX ? 'Principal, with extra' : 'Principal' },
+        { c: 'interest', value: fmt(y.interest), label: 'Interest' },
+        { value: fmt(y.principal + y.extra + y.interest), label: 'Total' }
+      ];
+      if (clientX == null) {
+        var rect = root.getBoundingClientRect();
+        clientX = rect.left + M.l + i * band + band / 2;
+        clientY = rect.top + Y(y.principal + y.extra + y.interest);
+      }
+      showTip('Year ' + y.year + ', through ' + fmtMonth(y.end), rows, clientX, clientY);
+    }
+    function clear() {
+      c.idx = null;
+      cols.classList.remove('has-active');
+      colEls.forEach(function (g) { g.classList.remove('on'); });
+      hideTip();
+    }
+    c.info = { setIdx: setIdx, clear: clear, maxK: years.length - 1, step: 1 };
+
+    legendItems($('#yearLegend'), [
+      { c: 'principal', label: hasX ? 'Principal, including extra payments' : 'Principal', shape: 'rect' },
+      { c: 'interest', label: 'Interest', shape: 'rect' }
+    ]);
+    $('#yearSub').textContent = 'Each column is one year of payments, numbered from the start of the loan';
+    var first = years[0];
+    host.setAttribute('aria-label', 'Stacked column chart of principal and interest paid in each of ' + years.length + ' loan years. In year 1 you pay ' +
+      fmt0(first.principal + first.extra) + ' in principal and ' + fmt0(first.interest) + ' in interest.');
+  }
+
+  function chartKeys(name) {
+    var c = charts[name];
+    c.host.addEventListener('keydown', function (e) {
+      if (!c.info) return;
+      var cur = c.idx == null ? -1 : c.idx, next = null;
+      var step = e.shiftKey ? 1 : c.info.step;
+      if (e.key === 'ArrowRight') next = cur < 0 ? 0 : cur + step;
+      else if (e.key === 'ArrowLeft') next = cur < 0 ? 0 : cur - step;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = c.info.maxK;
+      else if (e.key === 'Escape') { c.info.clear(); return; }
+      if (next == null) return;
+      e.preventDefault();
+      c.info.setIdx(next);
+    });
+    c.host.addEventListener('blur', function () { if (c.info) c.info.clear(); });
+  }
+
+  function renderCharts(m) {
+    var wrap = $('#charts');
+    if (m.errors) { wrap.classList.add('is-stale'); hideTip(); return; }
+    wrap.classList.remove('is-stale');
+    drawBalance(m);
+    drawYears(m);
+  }
+
+  /* =========================================================
+     Rendering: schedule table and CSV
+     ========================================================= */
+  function renderSchedule(m) {
+    var wrap = $('#scheduleWrap');
+    if (m.errors) { wrap.classList.add('is-stale'); return; }
+    wrap.classList.remove('is-stale');
+    var isM = m.type === 'mortgage', hasX = m.loan.hasExtra, ppy = m.loan.ppy;
+    var main = m.loan.main;
+    var showPmi = isM && main.totalPmi > 0, showEsc = isM && main.totalEscrow > 0;
+    var yearly = state.view === 'yearly';
+    var cols = yearly
+      ? [
+        ['Year', function (y) { return String(y.year); }],
+        ['Last payment', function (y) { return fmtMonth(y.end); }],
+        ['Principal', function (y) { return fmt(y.principal); }],
+        ['Interest', function (y) { return fmt(y.interest); }],
+        hasX && ['Extra principal', function (y) { return fmt(y.extra); }],
+        showPmi && ['PMI', function (y) { return fmt(y.pmi); }],
+        showEsc && ['Taxes, insurance and dues', function (y) { return fmt(y.escrow); }],
+        ['Total paid', function (y) { return fmt(y.paid); }],
+        ['Ending balance', function (y) { return fmt(y.balance); }]
+      ]
+      : [
+        ['Payment', function (r) { return String(r.k); }],
+        ['Date', function (r) { return fmtDate(r.date); }],
+        ['Principal', function (r) { return fmt(r.principal); }],
+        ['Interest', function (r) { return fmt(r.interest); }],
+        hasX && ['Extra principal', function (r) { return fmt(r.extra); }],
+        showPmi && ['PMI', function (r) { return fmt(r.pmi); }],
+        showEsc && ['Taxes, insurance and dues', function (r) { return fmt(r.escrow); }],
+        ['Total paid', function (r) { return fmt(r.paid); }],
+        ['Balance', function (r) { return fmt(r.balance); }]
+      ];
+    cols = cols.filter(Boolean);
+    var data = yearly ? aggregateYears(main.rows, ppy) : main.rows;
+
+    var table = $('#scheduleTable');
+    var thead = table.tHead, tbody = table.tBodies[0];
+    thead.textContent = '';
+    var hr = el('tr');
+    cols.forEach(function (c) { var th = el('th', null, c[0]); th.scope = 'col'; hr.appendChild(th); });
+    thead.appendChild(hr);
+
+    var frag = document.createDocumentFragment();
+    data.forEach(function (row) {
+      var tr = el('tr');
+      if (!yearly && row.k % ppy === 0) tr.className = 'year-end';
+      cols.forEach(function (c) { tr.appendChild(el('td', null, c[1](row))); });
+      frag.appendChild(tr);
+    });
+    tbody.textContent = '';
+    tbody.appendChild(frag);
+    $('#scheduleSub').textContent = main.periods + ' payments from ' + fmtMonth(m.start) + ' to ' + fmtMonth(main.payoffDate) +
+      (yearly ? ', grouped into loan years.' : '. A darker rule marks the end of each loan year.');
+  }
+
+  function downloadCSV() {
+    var m = lastGood;
+    if (!m) return;
+    var head = ['Payment', 'Date', 'Principal', 'Interest', 'Extra principal', 'PMI', 'Taxes insurance and dues', 'Total paid', 'Balance'];
+    var lines = m.loan.main.rows.map(function (r) {
+      return [r.k, toISO(r.date), r.principal.toFixed(2), r.interest.toFixed(2), r.extra.toFixed(2), r.pmi.toFixed(2), r.escrow.toFixed(2), r.paid.toFixed(2), r.balance.toFixed(2)].join(',');
+    });
+    var blob = new Blob([head.join(',') + '\n' + lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = el('a');
+    a.href = url;
+    a.download = m.type + '-loan-schedule.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  /* =========================================================
+     Rendering: comparison
+     ========================================================= */
+  function renderCompare() {
+    var body = $('#compareBody');
+    body.textContent = '';
+    var rows = state.compare;
+    $('#clearCompare').hidden = rows.length < 2;
+    if (!rows.length) {
+      body.appendChild(el('p', 'empty', 'Nothing saved yet. Select Save for comparison under the payment to add the loan you have set up.'));
+      return;
+    }
+    function minOf(k) { return Math.min.apply(null, rows.map(function (r) { return r[k]; })); }
+    var lows = rows.length > 1 ? { payment: minOf('payment'), interest: minOf('interest'), totalPaid: minOf('totalPaid') } : null;
+
+    var wrap = el('div', 'table-wrap compare');
+    var table = el('table');
+    var thead = el('thead'), hr = el('tr');
+    ['Loan', 'Payment', 'Total interest', 'Total paid', 'Payoff', ''].forEach(function (h) {
+      var th = el('th', null, h); th.scope = 'col';
+      if (!h) th.appendChild(el('span', 'sr-only', 'Actions'));
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    var tbody = el('tbody');
+    rows.forEach(function (r, idx) {
+      var tr = el('tr');
+      var first = el('td');
+      first.appendChild(el('span', 'cmp-title', r.title));
+      first.appendChild(el('span', 'cmp-detail', r.detail));
+      tr.appendChild(first);
+      [['payment', true], ['interest'], ['totalPaid']].forEach(function (spec) {
+        var k = spec[0], td = el('td');
+        td.appendChild(document.createTextNode(fmt(r[k])));
+        if (spec[1] && r.per) td.appendChild(el('span', 'per', r.per));
+        if (lows && Math.abs(r[k] - lows[k]) < 0.005) td.appendChild(el('span', 'tag', 'Lowest'));
+        tr.appendChild(td);
+      });
+      var pd = fromISO(r.payoff);
+      tr.appendChild(el('td', null, pd ? fmtMonth(pd) : '–'));
+      var act = el('td');
+      var btn = el('button', 'link-btn', 'Remove');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Remove ' + r.title + ', ' + r.detail);
+      btn.addEventListener('click', function () {
+        state.compare.splice(idx, 1);
+        renderCompare();
+        persist();
+        $('#saveStatus').textContent = 'Removed from the comparison';
+      });
+      act.appendChild(btn);
+      tr.appendChild(act);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    body.appendChild(wrap);
+  }
+
+  var statusTimer = null;
+  function flashStatus(msg) {
+    var s = $('#saveStatus');
+    s.textContent = msg;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(function () { s.textContent = ''; }, 3200);
+  }
+  function saveCompare() {
+    if (!model || model.errors) return;
+    var c = model.compare;
+    var dupe = state.compare.some(function (x) { return x.detail === c.detail && x.title === c.title && Math.abs(x.payment - c.payment) < 0.005; });
+    if (dupe) { flashStatus('This loan is already in the comparison'); return; }
+    if (state.compare.length >= 6) { flashStatus('The comparison holds 6 loans. Remove one to add another.'); return; }
+    state.compare.push(Object.assign({}, c));
+    renderCompare();
+    persist();
+    flashStatus('Saved for comparison');
+  }
+
+  /* =========================================================
+     Update loop and events
+     ========================================================= */
+  var queued = false;
+  function scheduleUpdate() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; update(); });
+  }
+  function update() {
+    var t = state.type;
+    model = COMPUTE[t](state.values[t]);
+    if (!model.errors) lastGood = model;
+    showErrors(t, model.errors || {});
+    updateHints(t);
+    renderResults(model);
+    renderCharts(model);
+    renderSchedule(model);
+    $('#csvBtn').disabled = !!model.errors;
+    persist();
+  }
+
+  function setType(t) {
+    state.type = t;
+    $$('.panel').forEach(function (p) { p.hidden = p.dataset.panel !== t; });
+    document.getElementById('type-' + t).checked = true;
+    hideTip();
+    update();
+  }
+
+  function onInput(e) {
+    var i = e.target, key = i.dataset && i.dataset.key;
+    if (!key) return;
+    var t = state.type, v = state.values[t];
+    if (i.type === 'checkbox') v[key] = i.checked;
+    else if (i.tagName === 'SELECT') v[key] = i.dataset.num ? +i.value : i.value;
+    else if (i.type === 'date') v[key] = i.value;
+    else v[key] = parseNum(i.value);
+    if (t === 'mortgage') {
+      if (key === 'downAmt') v.downMode = 'amt';
+      if (key === 'downPct') v.downMode = 'pct';
+      if (key === 'taxAmt') v.taxMode = 'amt';
+      if (key === 'taxPct') v.taxMode = 'pct';
+      syncLinked();
+    }
+    scheduleUpdate();
+  }
+
+  function init() {
+    load();
+    buildForms();
+    TYPES.forEach(fillForm);
+    syncLinked();
+
+    var form = $('#inputs');
+    form.addEventListener('input', onInput);
+    form.addEventListener('change', onInput);
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    form.addEventListener('focusout', function (e) {
+      var i = e.target;
+      if (i.tagName === 'INPUT' && i.type === 'text' && i.dataset.key) {
+        i.value = formatField(i, state.values[state.type][i.dataset.key]);
+        if (state.type === 'mortgage') syncLinked();
+      }
+    });
+
+    $$('input[name="loanType"]').forEach(function (r) {
+      r.addEventListener('change', function () { if (r.checked) setType(r.value); });
+    });
+    $$('input[name="view"]').forEach(function (r) {
+      r.checked = r.value === state.view;
+      r.addEventListener('change', function () {
+        if (!r.checked) return;
+        state.view = r.value;
+        if (lastGood && !model.errors) renderSchedule(model);
+        persist();
+      });
+    });
+    $('#resetBtn').addEventListener('click', function () {
+      state.values[state.type] = defaults(state.type);
+      fillForm(state.type);
+      if (state.type === 'mortgage') syncLinked();
+      update();
+    });
+    $('#saveBtn').addEventListener('click', saveCompare);
+    $('#clearCompare').addEventListener('click', function () {
+      state.compare = [];
+      renderCompare();
+      persist();
+      flashStatus('Comparison cleared');
+    });
+    $('#csvBtn').addEventListener('click', downloadCSV);
+    chartKeys('balance');
+    chartKeys('years');
+    window.addEventListener('scroll', hideTip, { passive: true });
+
+    var lastW = 0;
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(function () {
+        var w = $('#charts').clientWidth;
+        if (w !== lastW) { lastW = w; if (model && !model.errors) { drawBalance(model); drawYears(model); } }
+      }).observe($('#charts'));
+    }
+
+    // On narrow screens the form comes first, so a small bar shows the payment
+    // until the full payment card scrolls into view.
+    var coupon = $('.coupon'), peek = $('#peek');
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        var e = entries[0];
+        peek.hidden = e.isIntersecting || e.boundingClientRect.top < 0;
+      }).observe(coupon);
+    }
+    peek.addEventListener('click', function () {
+      var smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      coupon.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    });
+
+    renderCompare();
+    setType(state.type);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
